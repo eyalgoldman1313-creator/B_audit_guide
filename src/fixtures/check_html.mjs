@@ -197,6 +197,22 @@ if (!/class="hero-note"/.test(body) || !body.includes('נוספו בסריקה �
   }
   console.log('done buttons (section end)', nDone);
   if (nDone !== chs.length) fail('done buttons != chapters');
+  // round done-toggles: 10 in the sidebar tree, 10 in the mobile sheet; real <button>s, never inside an <a>
+  {
+    const sb = (body.match(/<aside class="sidebar"[\s\S]*?<\/aside>/) || [''])[0];
+    const sh = (body.match(/<div class="msheet"[\s\S]*$/) || [''])[0];
+    const reB = /<button type="button" class="(sb-done|sh-done)" data-sb-done="ch-[^"]+"[^>]*aria-pressed="false"[^>]*aria-label="סימון הפרק ״[^"]+״ כהושלם"/g;
+    const nSb = (sb.match(/<button[^>]*class="sb-done"/g) || []).length, nSh = (sh.match(/<button[^>]*class="sh-done"/g) || []).length;
+    console.log('sidebar done-toggles', nSb, 'sheet done-toggles', nSh);
+    if (nSb !== chs.length) fail('sidebar done-toggles != chapters: ' + nSb);
+    if (nSh !== chs.length) fail('sheet done-toggles != chapters: ' + nSh);
+    if ((body.match(reB) || []).length !== 2 * chs.length) fail('done-toggle attributes (type/aria-pressed/aria-label) incomplete');
+    for (const [name, frag] of [['sidebar', sb], ['sheet', sh]]) {
+      for (const a of frag.match(/<a(?=[\s>])[\s\S]*?<\/a>/g) || []) if (/data-sb-done/.test(a)) fail(name + ': done-toggle nested in <a>');
+      if (/<summary>(?:(?!<\/summary>)[\s\S])*data-sb-done/.test(frag)) fail(name + ': done-toggle nested in <summary>');
+    }
+    if (/class="sb-ok"/.test(body)) fail('old sb-ok indicator still present');
+  }
   const nCont = (body.match(/data-continue(?=[\s>])/g) || []).length;
   console.log('continue buttons', nCont);
   if (nCont < 3) fail('continue buttons missing (sidebar, hero, mobile sheet): ' + nCont);

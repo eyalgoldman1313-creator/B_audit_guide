@@ -108,6 +108,7 @@
   function persistSets(){ lsSet('seen', JSON.stringify(Array.from(seen))); lsSet('done', JSON.stringify(Array.from(done))); }
   var doneCountEl = sidebar.querySelector('[data-done-count]'), doneBarEl = sidebar.querySelector('[data-done-bar]');
   var doneBtns = qa('[data-done-ch]');
+  var tickBtns = qa('[data-sb-done]');   // round toggles in the sidebar tree and the mobile sheet
   function refreshProgress(){
     var nd = 0;
     chaps.forEach(function(ch){
@@ -127,19 +128,31 @@
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.textContent = on ? '✓ הושלם · ביטול' : (b.classList.contains('done-sm') ? 'סימון כהושלם' : 'סימון הפרק כהושלם');
     });
-  }
-  doneBtns.forEach(function(b){
-    b.addEventListener('click', function(){
-      var cid = b.getAttribute('data-done-ch');
-      if (done.has(cid)) done.delete(cid); else done.add(cid);
-      persistSets(); refreshProgress();
+    tickBtns.forEach(function(b){
+      var on = done.has(b.getAttribute('data-sb-done')), t = b.getAttribute('data-title') || '';
+      var label = (on ? 'ביטול סימון הפרק ״' : 'סימון הפרק ״') + t + (on ? '״ כהושלם' : '״ כהושלם');
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.setAttribute('aria-label', label); b.title = label;
     });
+  }
+  function toggleDone(cid){
+    if (done.has(cid)) done.delete(cid); else done.add(cid);
+    persistSets(); refreshProgress();
+  }
+  tickBtns.forEach(function(b){
+    b.addEventListener('click', function(e){
+      e.preventDefault(); e.stopPropagation();
+      toggleDone(b.getAttribute('data-sb-done'));
+    });
+  });
+  doneBtns.forEach(function(b){
+    b.addEventListener('click', function(){ toggleDone(b.getAttribute('data-done-ch')); });
   });
   var resetBtn = sidebar.querySelector('[data-reset]');
   if (resetBtn) resetBtn.addEventListener('click', function(){
     if (!confirm('למחוק את כל ההתקדמות: פרקים שסומנו כהושלמו, מאמרים שנצפו ונקודת ההמשך השמורה?')) return;
     seen = new Set(); done = new Set(); last = null;
-    ['seen', 'done', 'last', 'nav-off'].forEach(lsDel);
+    ['seen', 'done', 'last'].forEach(lsDel);   // reading progress only: the sidebar open/collapsed preference stays
     refreshProgress(); refreshContinue(); markHere();
   });
 

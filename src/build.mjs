@@ -458,9 +458,11 @@ const sections = chapters.map((c) => `
     <p class="lead">${inline(c.lead)}</p>
     ${countLine(c)}
     <div class="toc">${c.articles.map((a) => `<a href="#${esc(a.id)}">${inline(a.title)}</a>`).join('')}${hasQs(c) ? `<a href="#qs-${c.id}">שאלות מבחינות</a>` : ''}</div>
+    <div class="ch-head-done"><button type="button" class="done-btn done-sm" data-done-ch="ch-${c.id}" aria-pressed="false">סימון כהושלם</button></div>
   </div>
   ${c.articles.map((a) => article(a, c)).join('\n')}
   ${questionSection(c)}
+  <div class="ch-done"><button type="button" class="done-btn" data-done-ch="ch-${c.id}" aria-pressed="false">סימון הפרק כהושלם</button></div>
 </section>`).join('\n') + submitSection();
 
 // ---------- search index ----------
@@ -480,11 +482,33 @@ const nCases = caseIds.size;
 // ---------- assemble ----------
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const refCss = read('ref_style.css');
-const extraCss = read('extra.css') + read('mobile.css') + read('mdtable.css') + read('cases.css');
+const extraCss = read('extra.css') + read('mobile.css') + read('mdtable.css') + read('cases.css') + read('sidebar.css');
 const mobileJs = read('mobile.js');
-const sheet = chapters.map((c) => `<details data-ch="ch-${c.id}"><summary><span class="n" style="background:${c.accent}">${c.num}</span>${esc(c.title)}<span class="chev">⌄</span></summary><div class="arts"><a href="#ch-${c.id}"><b>פתיחת הפרק</b></a>${c.articles.map((a) => `<a href="#${esc(a.id)}">${inline(a.title)}</a>`).join('')}${hasQs(c) ? `<a href="#qs-${c.id}"><b>שאלות מבחינות</b></a>` : ''}</div></details>`).join('')
+const sheet = chapters.map((c) => `<details data-ch="ch-${c.id}"><summary><span class="n" style="background:${c.accent}">${c.num}</span>${esc(c.title)}<span class="mprog" data-mp="ch-${c.id}" data-n="${c.articles.length}"></span><span class="chev">⌄</span></summary><div class="arts"><a href="#ch-${c.id}"><b>פתיחת הפרק</b></a>${c.articles.map((a) => `<a href="#${esc(a.id)}">${inline(a.title)}</a>`).join('')}${hasQs(c) ? `<a href="#qs-${c.id}"><b>שאלות מבחינות</b></a>` : ''}</div></details>`).join('')
   + councilLinks.map((l) => `<a class="sheet-link" href="#${l.id}">${l.title}</a>`).join('');
 const script = read('guide.js');
+const sidebarJs = read('sidebar.js');
+const CONT_BTN = (cls, hidden = false) => `<button type="button" class="${cls}" data-continue disabled${hidden ? ' hidden' : ''}><span class="sb-cont-t">▶ המשך מאיפה שעצרתי</span><span class="sb-cont-sub" data-continue-sub>עדיין אין מקום שמור</span></button>`;
+// desktop sidebar tree + header: built from the same chapters/articles/council links as the pill nav and the mobile sheet
+const sidebarHtml = `<aside class="sidebar" id="sidebar" aria-label="ניווט במדריך">
+  <div class="sb-card">
+    <div class="sb-head">
+      <div class="sb-top"><a class="sb-brand" href="#top"><span class="dot"></span>ביקורת מתקדמת ב'</a><button type="button" class="sb-hide" data-sb="hide" title="הסתרת הסרגל (מקש [)">הסתר</button></div>
+      <div class="sb-search"><input id="sq" type="search" placeholder="🔎 חיפוש במדריך…" aria-label="חיפוש במדריך" autocomplete="off"><div id="sresults" class="results sb-results" hidden></div></div>
+      ${CONT_BTN('sb-cont')}
+      <div class="sb-prog"><span data-done-count data-total="${chapters.length}">הושלמו 0 מתוך ${chapters.length} פרקים</span><span class="sb-bar" aria-hidden="true"><i data-done-bar></i></span></div>
+    </div>
+    <nav class="sb-tree" aria-label="עץ המדריך">
+      <a class="sb-link sb-top-link" href="#top" data-t="top">מבוא</a>
+${chapters.map((c) => `      <div class="sb-ch" data-chap="ch-${c.id}" data-n="${c.articles.length}" style="--accent:${c.accent};--accent-soft:${c.soft}">
+        <div class="sb-ch-row"><a class="sb-ch-link" href="#ch-${c.id}" data-t="ch-${c.id}"><span class="sb-dot"></span><span class="sb-ch-title">${esc(c.title)}</span><span class="sb-cnt" data-cnt>0/${c.articles.length}</span><span class="sb-ok" aria-hidden="true">✓</span></a><button type="button" class="sb-tg" aria-expanded="false" aria-label="הצגת תוכן הפרק: ${esc(c.title)}">⌄</button></div>
+        <div class="sb-arts">${c.articles.map((a) => `<a class="sb-link" href="#${esc(a.id)}" data-t="${esc(a.id)}"><span class="sb-code">${esc(a.code)}</span><span class="sb-lt">${inline(a.title)}</span></a>`).join('')}${hasQs(c) ? `<a class="sb-link sb-q" href="#qs-${c.id}" data-t="qs-${c.id}"><span class="sb-code">שאל׳</span><span class="sb-lt">שאלות מבחינות (${casesByChapter[c.id].length})</span></a>` : ''}</div>
+      </div>`).join('\n')}
+${councilLinks.length ? `      <div class="sb-sep">שאלות מועצה</div>\n` + councilLinks.map((l) => `      <a class="sb-link sb-solo" href="#${l.id}" data-t="${l.id}"><span class="sb-code">${l.code}</span><span class="sb-lt">${l.title}</span></a>`).join('\n') : ''}
+    </nav>
+    <div class="sb-foot"><button type="button" class="sb-reset" data-reset>איפוס התקדמות</button></div>
+  </div>
+</aside>`;
 const heroMeta = [
   `<span>ד״ר אלון כהן · אונו (קוד 6210)</span>`,
   `<span>תקני ביקורת 1 · 220 · 240 · 250 · 540 · 545 · 610 · 920</span>`,
@@ -505,6 +529,7 @@ const html = `<!DOCTYPE html>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&family=Assistant:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script>try{if(localStorage.getItem('baudit-guide:nav-off')==='1')document.documentElement.classList.add('nav-off')}catch(e){}</script>
 <style>
 ${refCss}
 ${extraCss}
@@ -524,6 +549,9 @@ ${extraCss}
   </nav>
 </div>
 
+<div class="shell">
+${sidebarHtml}
+<main class="content">
 <header class="hero container" id="top">
   <span class="eyebrow" style="--accent:#6366F1">מדריך לימוד · ${chapters.length} פרקים · ${nArticles} נושאים${nCases ? ` · ${nCases} שאלות מבחינות` : ''}</span>
   <h1>ביקורת מתקדמת ב'</h1>
@@ -536,6 +564,7 @@ ${extraCss}
     <input id="q" type="search" placeholder="🔎 חיפוש נושא, מושג או שאלה במדריך…" aria-label="חיפוש במדריך" autocomplete="off">
     <div id="results" class="results" hidden></div>
   </div>
+  ${CONT_BTN('hero-continue', true)}
   ${collegeStrip}
   <div class="bento">
 ${bento}
@@ -548,6 +577,10 @@ ${mappingSection()}
   ${esc(FOOTER_TEXT)}
   <span class="built">נבנה לאחרונה: ${esc(BUILD_DATE)}</span>
 </footer>
+</main>
+</div>
+<button type="button" class="sb-show" id="sbShow" aria-controls="sidebar" aria-expanded="false" title="הצגת הסרגל (מקש [)">☰ ניווט</button>
+<div class="sb-scrim" id="sbScrim"></div>
 <button class="b2t" id="b2t" aria-label="חזרה למעלה">↑</button>
 <div class="progress" aria-hidden="true"><i></i></div>
 <nav class="mbar" aria-label="ניווט מהיר">
@@ -557,11 +590,12 @@ ${mappingSection()}
   <button data-top><span class="ic">↑</span>למעלה</button>
 </nav>
 <div class="mscrim"></div>
-<div class="msheet" role="dialog" aria-label="פרקי המדריך"><div class="grab"></div><h4>פרקי המדריך</h4>${sheet}</div>
+<div class="msheet" role="dialog" aria-label="פרקי המדריך"><div class="grab"></div><h4>פרקי המדריך</h4>${CONT_BTN('sheet-continue')}${sheet}</div>
 <script>window.__INDEX__=${JSON.stringify(index).replace(/</g, '\\u003c')};</script>
 <script>
 ${script}
 ${mobileJs}
+${sidebarJs}
 ${read('mdtable.js')}
 enhanceTables(document);
 </script>

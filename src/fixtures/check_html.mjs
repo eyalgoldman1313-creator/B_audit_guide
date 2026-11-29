@@ -165,4 +165,49 @@ for (const c of chapIds.filter((x) => x.startsWith('ch-'))) {
 }
 console.log('count lines', (body.match(/class="ch-count"/g) || []).length);
 if (!/class="hero-note"/.test(body) || !body.includes('נוספו בסריקה של כל 23 מועדי המועצה')) fail('hero explainer missing');
+// ---- sidebar / reading progress ----
+{
+  const nSide = (body.match(/<aside class="sidebar" id="sidebar"/g) || []).length;
+  if (nSide !== 1) fail(`sidebar count ${nSide}, want 1`);
+  const side = (body.match(/<aside class="sidebar"[\s\S]*?<\/aside>/) || [''])[0];
+  const sideHrefs = [...side.matchAll(/href="#([^"]*)"/g)].map((m) => m[1]);
+  console.log('sidebar links', sideHrefs.length);
+  if (sideHrefs.length < chapIds.length * 2) fail('sidebar has too few links: ' + sideHrefs.length);
+  for (const x of sideHrefs) if (!idset.has(x)) fail('sidebar link target missing: ' + x);
+  if (/nav-item/.test(side)) fail('nav-item class used inside the sidebar');
+  const sideT = [...side.matchAll(/data-t="([^"]+)"/g)].map((m) => m[1]);
+  for (const x of sideT) if (!idset.has(x)) fail('sidebar data-t target missing: ' + x);
+  const chs = chapIds.filter((x) => x.startsWith('ch-'));
+  for (const c of chs) if (!sideHrefs.includes(c)) fail('sidebar lacks a link to ' + c);
+  if (idset.has('submit') && !sideHrefs.includes('submit')) fail('sidebar lacks #submit');
+  if (idset.has('mapping') && !sideHrefs.includes('mapping')) fail('sidebar lacks #mapping');
+  if (!/id="sq"/.test(side) || !/id="sresults"/.test(side)) fail('sidebar search missing');
+  if (!/data-reset/.test(side)) fail('sidebar reset button missing');
+  // one "done" button at the end of every chapter section (after the question bank) + a small one in the header
+  let nDone = 0;
+  for (const c of chs) {
+    const sec = body.split(`id="${c}"`)[1].split(/<section class="chapter container"/)[0];
+    const ends = (sec.match(/<div class="ch-done">/g) || []).length;
+    const btns = (sec.match(new RegExp(`data-done-ch="${c}"`, 'g')) || []).length;
+    if (ends !== 1 || btns !== 2) fail(`${c}: done buttons (end ${ends}, total ${btns})`);
+    const tail = sec.slice(sec.lastIndexOf('<div class="ch-done">'));
+    if (!/^<div class="ch-done"><button[^>]*data-done-ch="[^"]+"[^>]*>[^<]+<\/button><\/div>\s*<\/section>\s*$/.test(tail.replace(/\s+$/, '') + '</section>') && !/^<div class="ch-done">[\s\S]*<\/div>\s*<\/section>\s*$/.test(tail)) fail(`${c}: done button is not the last element`);
+    if (sec.includes('class="qs"') && sec.indexOf('class="ch-done"') < sec.indexOf('class="qs"')) fail(`${c}: done button before the question bank`);
+    nDone += ends;
+  }
+  console.log('done buttons (section end)', nDone);
+  if (nDone !== chs.length) fail('done buttons != chapters');
+  const nCont = (body.match(/data-continue(?=[\s>])/g) || []).length;
+  console.log('continue buttons', nCont);
+  if (nCont < 3) fail('continue buttons missing (sidebar, hero, mobile sheet): ' + nCont);
+  if (!/class="hero-continue"[^>]*hidden/.test(body)) fail('hero continue button should start hidden');
+  if (!/<div class="msheet"[^>]*>[\s\S]*?class="sheet-continue"/.test(body)) fail('mobile sheet lacks continue button');
+  if ((body.match(/class="mprog"/g) || []).length !== chs.length) fail('mobile sheet progress marks != chapters');
+  if (!/<div class="shell">\s*<aside class="sidebar"/.test(body)) fail('.shell must wrap the sidebar as first child');
+  if (!/id="sbShow"/.test(body) || !/id="sbScrim"/.test(body)) fail('show button / scrim missing');
+  // head restore script: bare <script>, runs before first paint
+  const head = h.split('</head>')[0];
+  if (!/<script>try\{if\(localStorage\.getItem\('baudit-guide:nav-off'\)==='1'\)document\.documentElement\.classList\.add\('nav-off'\)\}catch\(e\)\{\}<\/script>/.test(head)) fail('head nav-off restore script missing or has attributes');
+  if (/content-visibility\s*:\s*auto/.test(((h.match(/<style>[\s\S]*?<\/style>/) || [''])[0]).replace(/\/\*[\s\S]*?\*\//g, ''))) fail('content-visibility:auto present');
+}
 console.log(bad ? `${bad} FAILURES` : 'ALL OK'); process.exit(bad ? 1 : 0);
